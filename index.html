@@ -299,8 +299,8 @@ function home() {
   view = 'home'; sess = null; stopTimer();
   if (tab === 'ana') tab = 'stats';
   const tabs = [['plan', '📅 每日'], ['practice', '📝 練習'], ['mock', '⏱ 模擬'], ['wrong', '❌ 錯題'], ['stats', '📊 紀錄']];
-  let h = `<header><div class="hrow"><h1>${esc(CFG.title)}</h1><span class="links"><a href="note.html?v=1796577543">📖 筆記</a>
-    <details class="more"><summary>⋯ 更多</summary><div class="morebox"><a href="numbers.html?v=1796577543">🔢 數字</a><a href="answers.html?v=1796577543">✅ 解析</a>
+  let h = `<header><div class="hrow"><h1>${esc(CFG.title)}</h1><span class="links"><a href="note.html?v=1796577635">📖 筆記</a>
+    <details class="more"><summary>⋯ 更多</summary><div class="morebox"><a href="numbers.html?v=1796577635">🔢 數字</a><a href="answers.html?v=1796577635">✅ 解析</a>
     </div></details>
     </span></div><nav>${tabs.map(([k, v]) =>
     `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}">${v}</button>`).join('')}</nav></header><main>`;
@@ -417,9 +417,9 @@ const dayTime = di => planStartMs() + di * 86400000;
 const dayOpen = di => di <= todayIdx() || !!(S.plan.open || {})[di];
 const dayStart = di => Math.min(dayTime(di), (S.plan.open || {})[di] || Infinity);
 function noteHref(prefix) {
-  if (typeof prefix === 'string' && prefix.endsWith('.html')) return `${prefix}?v=1796577543`;
+  if (typeof prefix === 'string' && prefix.endsWith('.html')) return `${prefix}?v=1796577635`;
   const ids = [].concat(prefix).map(p => Object.keys(NOTE).find(t => t.startsWith(p))).filter(Boolean).map(k => NOTE[k]);
-  return `note.html?v=1796577543${ids.length ? '&only=' + encodeURIComponent(ids.join(',')) : ''}`;
+  return `note.html?v=1796577635${ids.length ? '&only=' + encodeURIComponent(ids.join(',')) : ''}`;
 }
 /* 錯題／解析「看本章考點」→ note.html?only=<slug>
  * slug＝筆記 h3 的 id：
@@ -430,7 +430,7 @@ function noteChHref(ch) {
   let id = ch;
   const hit = Object.keys(NOTE).find(t => t === ch || t.startsWith(ch));
   if (hit) id = NOTE[hit];
-  return `note.html?v=1796577543&only=${encodeURIComponent(id)}`;
+  return `note.html?v=1796577635&only=${encodeURIComponent(id)}`;
 }
 function todayIdx() {
   ensurePlan();
@@ -1474,7 +1474,7 @@ function syncCard() {
 }
 setInterval(() => { if (document.visibilityState === 'visible') syncNow(true); }, PULL_GAP);
 
-const PAGE_VER = '1796577543';
+const PAGE_VER = '1796577635';
 /* 總入口進來常吃到瀏覽器舊 HTML；?_= 只用來強迫抓新，進站後立刻從網址列拿掉 */
 (function () {
   try {
@@ -1501,11 +1501,13 @@ function checkUpdate() {
   fetch('index.html?x=' + Date.now(), {cache: 'no-store'}).then(r => r.text()).then(t => {
     const m = t.match(/const PAGE_VER = '([^']+)'/);
     if (!m || m[1] === PAGE_VER) return;
+    /* 有新版就直接換；失敗才顯示手動按鈕 */
+    try { sessionStorage.removeItem('forced_' + KEY + '_' + m[1]); } catch (e) {}
     const key = 'forced_' + KEY + '_' + m[1];
     try {
       if (sessionStorage.getItem(key) !== '1') {
         sessionStorage.setItem(key, '1');
-        forceFresh(m[1]);
+        forceFresh(m[1] + '_' + Date.now());
         return;
       }
     } catch (e) {}
@@ -1533,8 +1535,12 @@ try {
 }
 if (syncCfg().token) syncNow(true);
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=2').catch(() => {});
+  navigator.serviceWorker.register('sw.js?v=' + encodeURIComponent(PAGE_VER)).catch(() => {});
 }
+/* 進站立刻清掉舊 HTML cache（不影響 localStorage 進度） */
+try {
+  caches.keys().then(ks => Promise.all(ks.map(k => caches.delete(k)))).catch(() => {});
+} catch (e) {}
 checkUpdate();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { syncNow(true); checkUpdate(); }
