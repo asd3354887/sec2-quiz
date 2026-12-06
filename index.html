@@ -217,35 +217,14 @@ function genSim(s) {
   return {ids: picks.map(q => ({q, k: q.pos + Math.random() * 1e-6})).sort((a, b) => a.k - b.k).map(x => x.q.id),
           fresh: picks.filter(q => !S.rec[q.id]).length};
 }
-function dayCfg() {
-  return CFG.day && CFG.day.total != null ? CFG.day : null;
-}
-function startSimSubj(s, dayMeta, g0) {
-  const min = subjMin(s);
-  const name = dayMeta
-    ? `全日真考 ${SHORT[s]}（第 ${dayMeta.i + 1}/${dayMeta.n} 科）`
-    : `仿真模擬考 ${SHORT[s]}`;
-  const g = g0 || genSim(s);
-  const ids = mockOrder(g.ids);
-  S.cur = {
-    pid: `sim-${s}`, ids, omap: mockOptMaps(ids), name, min, fresh: g.fresh,
-    ans: {}, i: 0, start: Date.now(), end: Date.now() + min * 60000, day: !!dayMeta
-  };
-  save(); showMock();
-}
 function simCard(rm) {
   const next = CFG.next_ed != null ? CFG.next_ed : (lastEd() + 1);
   const u = SUBS.map(s => `${SHORT[s]} 約 ${Math.round(SIMU(s) * 100)}% 新題`).join('、');
-  const d = dayCfg();
-  const dayBtn = d
-    ? `<button class="primary" data-act="dstart">全日真考（${SUBS.length} 科連續・合計 ≥${d.total}／單科 ≥${d.floor}）</button>`
-    : '';
   const tip = SUBS.some(s => SIMU(s) >= 0.35)
-    ? `<div class="mut">新題偏多科：刷熟後卷面分容易偏高，交卷請看「真考約略分」與「本卷新題答對率」。全日真考用合計規則，比單科 ≥70 更接近過關標準。</div>`
+    ? `<div class="mut">新題偏多科：刷熟後卷面分容易偏高，交卷請看「真考約略分」與「本卷新題答對率」。</div>`
     : `<div class="mut">刷熟後若第一次做的題變少，交卷會用「真考約略分」校正（對齊卷面新題比例）。</div>`;
   return `<div class="card"><b>🎯 仿真模擬考</b>
     <div class="mut">對準第 ${esc(String(next))} 次機制（逐屆滾動驗證定稿）・每次新卷・章配額／近屆原題目標／高頻單屆組成照真考・${u}・可重刷。不猜題目，練的是真考出題方式。</div>
-    ${dayBtn}
     ${SUBS.map(s => `<button class="primary" data-act="sstart" data-arg="${s}">${SHORT[s]}（${NQ(s)} 題 ${subjMin(s)} 分）</button>`).join('')}
     ${tip}
     <div class="mut">${SUBS.filter(s => rm('sim-' + s)).map(s => SHORT[s] + rm('sim-' + s)).join('<br>')}</div></div>`;
@@ -320,8 +299,8 @@ function home() {
   view = 'home'; sess = null; stopTimer();
   if (tab === 'ana') tab = 'stats';
   const tabs = [['plan', '📅 每日'], ['practice', '📝 練習'], ['mock', '⏱ 模擬'], ['wrong', '❌ 錯題'], ['stats', '📊 紀錄']];
-  let h = `<header><div class="hrow"><h1>${esc(CFG.title)}</h1><span class="links"><a href="note.html?v=1796577449">📖 筆記</a>
-    <details class="more"><summary>⋯ 更多</summary><div class="morebox"><a href="numbers.html?v=1796577449">🔢 數字</a><a href="answers.html?v=1796577449">✅ 解析</a>
+  let h = `<header><div class="hrow"><h1>${esc(CFG.title)}</h1><span class="links"><a href="note.html?v=1796577543">📖 筆記</a>
+    <details class="more"><summary>⋯ 更多</summary><div class="morebox"><a href="numbers.html?v=1796577543">🔢 數字</a><a href="answers.html?v=1796577543">✅ 解析</a>
     </div></details>
     </span></div><nav>${tabs.map(([k, v]) =>
     `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}">${v}</button>`).join('')}</nav></header><main>`;
@@ -438,9 +417,9 @@ const dayTime = di => planStartMs() + di * 86400000;
 const dayOpen = di => di <= todayIdx() || !!(S.plan.open || {})[di];
 const dayStart = di => Math.min(dayTime(di), (S.plan.open || {})[di] || Infinity);
 function noteHref(prefix) {
-  if (typeof prefix === 'string' && prefix.endsWith('.html')) return `${prefix}?v=1796577449`;
+  if (typeof prefix === 'string' && prefix.endsWith('.html')) return `${prefix}?v=1796577543`;
   const ids = [].concat(prefix).map(p => Object.keys(NOTE).find(t => t.startsWith(p))).filter(Boolean).map(k => NOTE[k]);
-  return `note.html?v=1796577449${ids.length ? '&only=' + encodeURIComponent(ids.join(',')) : ''}`;
+  return `note.html?v=1796577543${ids.length ? '&only=' + encodeURIComponent(ids.join(',')) : ''}`;
 }
 /* 錯題／解析「看本章考點」→ note.html?only=<slug>
  * slug＝筆記 h3 的 id：
@@ -451,7 +430,7 @@ function noteChHref(ch) {
   let id = ch;
   const hit = Object.keys(NOTE).find(t => t === ch || t.startsWith(ch));
   if (hit) id = NOTE[hit];
-  return `note.html?v=1796577449&only=${encodeURIComponent(id)}`;
+  return `note.html?v=1796577543&only=${encodeURIComponent(id)}`;
 }
 function todayIdx() {
   ensurePlan();
@@ -666,20 +645,7 @@ function mockTab() {
     h += `<div class="card warn"><b>⚠ 有未完成的模擬考：${p.name}</b><br><span class="mut">剩餘 ${fmt(S.cur.end - Date.now())}</span><br>
       <button class="primary" data-act="resume">繼續作答</button><button data-act="abandon">放棄</button></div>`;
   }
-  const day = dayCfg();
-  if (S.day && S.day.subs && day) {
-    const rows = SUBS.filter(s => S.day.scores && S.day.scores[s] != null)
-      .map(s => `${SHORT[s]} ${S.day.scores[s]}`).join('　');
-    if (!S.cur) {
-      const nxt = S.day.subs[S.day.i];
-      h += `<div class="card warn"><b>🧾 全日真考進行中</b>（已完成 ${Object.keys(S.day.scores || {}).length}/${S.day.subs.length}）
-        <div class="mut">${rows || '尚未完成任何一科'}　・合計 ≥${day.total}／單科 ≥${day.floor}</div>
-        <button class="primary" data-act="dnext">繼續：${SHORT[nxt]}</button>
-        <button data-act="dayabort">放棄全日</button></div>`;
-    } else if (S.cur.day) {
-      h += `<div class="card mut">全日真考進行中（本科目作答中）${rows ? `・已完成：${rows}` : ''}</div>`;
-    }
-  }
+  if (S.day) { S.day = null; save(); }
   const need = SUBS.map(s => `${SHORT[s]}≥70`).join('、');
   h += `<div class="card mut">⏱ 限時・交卷才看答案・真考三科合計 210 分合格、任一科不得低於 50 分（每科以 70 分為目標：${need}）。錯題進錯題本。
     <label style="display:inline;margin-left:8px"><input type="checkbox" data-pref="mshuf" ${S.prefs.mshuf ? 'checked' : ''}> 新開卷題目＋選項隨機</label></div>`;
@@ -880,50 +846,8 @@ function boostList(s, n = 30) {
   return {list: L.map(x => x.q), gain: L.reduce((a, x) => a + x.v, 0) * 100 / NQ(s)};
 }
 
-function anaDayPass() {
-  const day = dayCfg();
-  if (!day) return null;
-  const ds = SUBS.map(s => anaData(s));
-  if (ds.some(x => x.pass == null)) {
-    return {ready: false, miss: ds.filter(x => x.pass == null).length, total: day.total, floor: day.floor};
-  }
-  let ok = 0, sum = 0, n = 6000;
-  for (let t = 0; t < n; t++) {
-    let tot = 0, floorOk = true;
-    for (const x of ds) {
-      const u1 = Math.random() || 1e-9, u2 = Math.random();
-      const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-      const c = Math.max(0, Math.min(x.N, Math.round(x.E + Math.sqrt(x.V || 1) * z)));
-      const sc = Math.round(c / x.N * 100);
-      tot += sc;
-      if (sc < day.floor) floorOk = false;
-    }
-    sum += tot;
-    if (floorOk && tot >= day.total) ok++;
-  }
-  return {
-    ready: true, p: ok / n, avg: sum / n, total: day.total, floor: day.floor,
-    each: ds.map((x, i) => ({s: SUBS[i], sc: Math.round(x.E / x.N * 100), ft: x.ft, u: x.u}))
-  };
-}
 function anaTab() {
   let h = '<div class="mut" style="margin:0 2px 10px">📊 實力推估（仿真通常比真考高）</div>';
-  const dayEst = anaDayPass();
-  if (dayEst) {
-    h += `<div class="card"><b>🧾 全日合計（真考規則）</b>`;
-    if (!dayEst.ready) {
-      h += `<div class="mut">各科先做滿 60 題才估合計過關（還缺 ${dayEst.miss} 科）。規則：合計 ≥${dayEst.total}、單科 ≥${dayEst.floor}。</div>`;
-    } else {
-      h += `<div class="big">合計約 ${Math.round(dayEst.avg)} 分</div>
-        <div>依真考規則過關機率約 <b class="${dayEst.p >= 0.8 ? 'pass' : 'fail'}">${Math.round(dayEst.p * 100)}%</b>
-        <span class="mut">（≥${dayEst.total} 且每科 ≥${dayEst.floor}）</span></div>
-        <div class="mut">${dayEst.each.map(x => `${SHORT[x.s]}≈${x.sc}（新題${Math.round(x.u * 100)}%・首次對率${Math.round(x.ft * 100)}%）`).join('　')}</div>`;
-      if (dayEst.each.some(x => x.u >= 0.35 && x.ft < 0.45)) {
-        h += `<div class="mut">⚠ 新題多的科目「第一次作答答對率」偏低＝真考最容易掉分；單科卷面 ≥70 仍可能合計不過。</div>`;
-      }
-    }
-    h += `<div style="margin-top:8px"><button class="primary" data-act="dstart">開始全日真考</button></div></div>`;
-  }
   SUBS.forEach(s => {
     const d = anaData(s), sim = (d.src['仿真模擬考'] || {sc: []}).sc.slice(0, 3);
     const simAvg = sim.length ? Math.round(sim.reduce((a, b) => a + b, 0) / sim.length) : null;
@@ -951,7 +875,7 @@ function anaTab() {
     h += `<details style="margin-top:10px"><summary class="mut" style="cursor:pointer">📋 各章明細</summary><table><tr><th>章節</th><th>做過</th><th>上次對</th><th>失分</th></tr>` +
       [...d.chs].sort((a, b) => b.loss - a.loss).map(c => `<tr><td>${esc(c.ch)}（${c.k}）</td><td>${c.done}/${c.n}</td><td>${c.acc == null ? '—' : Math.round(c.acc * 100) + '%'}</td><td>${c.loss.toFixed(1)}</td></tr>`).join('') + '</table></details></div>';
   });
-  h += '<details class="card mut"><summary style="cursor:pointer">ℹ️ 推估怎麼算</summary><p>考古題用答對率、卷面新題用亂猜與穩定性中間值；方向參考，非保證。仿真通常比真考高 5～20 分。「考古」＝主庫曾出現過的題，不是已下架的舊屆補充池。有全日規則時，上方「合計過關」比單科 ≥70 更接近真考。</p></details>';
+  h += '<details class="card mut"><summary style="cursor:pointer">ℹ️ 推估怎麼算</summary><p>考古題用答對率、卷面新題用亂猜與穩定性中間值；方向參考，非保證。仿真通常比真考高 5～20 分。「考古」＝主庫曾出現過的題，不是已下架的舊屆補充池。</p></details>';
   return h;
 }
 
@@ -1126,37 +1050,8 @@ function submitMock() {
     s: (p.items.find(q => q && q.s) || {}).s, r: rs, k: p.items.map(q => (c.mk || {})[q.id] || 0).join(''), tm: p.items.map(q => Math.round(((c.tm || {})[q.id] || 0) / 1000)), est: pre && pre.pass != null ? Math.round(pre.E / pre.N * 100) : null, ev: 3, split}, paperOf(p.id) ? {} : {ids: c.ids}, c.fresh != null ? {fresh: c.fresh} : {}));
   result = {p, ans: {...c.ans}, mk: {...(c.mk || {})}, score, right, used, i: 0, fresh: c.fresh, adj: simAdj(p, c.fresh, right, seen), split};
   if (result.adj) S.hist[0].adj = result.adj.score;
+  if (c.day) S.day = null;
   S.cur = null;
-  if (c.day && S.day && S.day.subs) {
-    const s = (p.items.find(q => q && q.s) || {}).s;
-    const use = result.adj ? result.adj.score : score;
-    S.day.scores = S.day.scores || {};
-    S.day.raw = S.day.raw || {};
-    if (s) { S.day.scores[s] = use; S.day.raw[s] = score; }
-    S.day.i = (S.day.i || 0) + 1;
-    result.dayProg = {scores: {...S.day.scores}, raw: {...S.day.raw}, i: S.day.i, n: S.day.subs.length};
-    if (S.day.i < S.day.subs.length) {
-      result.dayNext = S.day.subs[S.day.i];
-      result.dayBreak = (dayCfg() || {}).breakMin || 0;
-      save();
-      showResult();
-      return;
-    }
-    result.dayDone = true;
-    const day = dayCfg();
-    if (day) {
-      const tot = SUBS.reduce((a, ss) => a + (S.day.scores[ss] || 0), 0);
-      const floorOk = SUBS.every(ss => (S.day.scores[ss] || 0) >= day.floor);
-      S.hist.unshift({
-        pid: 'day-full', name: '全日真考合計', score: tot, used: 0, ts: Date.now(),
-        date: new Date().toLocaleString('zh-TW', {hour12: false}),
-        s: SUBS[0], r: '', ev: 3, dayPass: floorOk && tot >= day.total, dayScores: {...S.day.scores}
-      });
-    }
-    S.day = null;
-  } else if (c.day) {
-    S.day = null;
-  }
   save();
   showResult();
 }
@@ -1176,33 +1071,14 @@ function simAdj(p, fresh, right, seen) {
 function showResult() {
   view = 'result';
   const r = result, sp = r.split || {};
-  const day = dayCfg();
-  const useSc = r.adj ? r.adj.score : r.score;
   const nuLine = sp.nu && sp.nu.t
     ? `<p><b>本卷新題答對率 ${sp.nuPct}%</b>（${sp.nu.c}/${sp.nu.t}）＝交卷前你沒做過的題${sp.nuPct < 55 ? '　→ 偏低，優先補觀念／單屆衝刺' : ''}</p>`
     : '';
   const olLine = sp.ol && sp.ol.t
     ? `<p class="mut">本卷做過的題答對率 ${sp.olPct}%（${sp.ol.c}/${sp.ol.t}）</p>` : '';
-  let dayLine = '';
-  if (r.dayProg && day) {
-    const rows = SUBS.filter(s => r.dayProg.scores[s] != null)
-      .map(s => `${SHORT[s]} ${r.dayProg.scores[s]}${r.dayProg.raw && r.dayProg.raw[s] != null && r.dayProg.raw[s] !== r.dayProg.scores[s] ? `（卷面 ${r.dayProg.raw[s]}）` : ''}`)
-      .join('　');
-    const tot = SUBS.reduce((a, s) => a + (r.dayProg.scores[s] || 0), 0);
-    if (r.dayNext) {
-      dayLine = `<p class="mut">全日進度 ${r.dayProg.i}/${r.dayProg.n}　目前 ${rows || '—'}</p>
-        <p><button class="primary" data-act="dnext">繼續下一科：${SHORT[r.dayNext]}${r.dayBreak ? `（建議休息 ${r.dayBreak} 分）` : ''}</button></p>`;
-    } else if (r.dayDone) {
-      const floorOk = SUBS.every(s => (r.dayProg.scores[s] || 0) >= day.floor);
-      const pass = floorOk && tot >= day.total;
-      dayLine = `<p><b>全日合計 ${tot} 分</b>（規則 ≥${day.total}，單科 ≥${day.floor}）</p>
-        <p class="${pass ? 'pass' : 'fail'}">${pass ? '依真考規則：通過' : '依真考規則：未過'}　${rows}</p>`;
-    }
-  }
   app.innerHTML = `<header class="bar"><button data-act="home">← 首頁</button><span>${r.p.name}</span><span></span></header><main>
     <div class="card center"><div class="big">${r.score} 分</div>
-    <p class="${r.score >= 70 ? 'pass' : 'fail'}">${r.score >= 70 ? '單科目標 ≥70：達標' : '單科目標 ≥70：未達'}　答對 ${r.right} / ${r.p.items.length}　用時 ${r.used} 分鐘${r.adj ? `　真考約略 <b>${r.adj.score}</b>` : ''}</p>
-    ${dayLine}
+    <p class="${r.score >= 70 ? 'pass' : 'fail'}">${r.score >= 70 ? '及格' : '未達 70 分'}　答對 ${r.right} / ${r.p.items.length}　用時 ${r.used} 分鐘${r.adj ? `　真考約略 <b>${r.adj.score}</b>` : ''}</p>
     ${nuLine}${olLine}
     ${r.fresh != null ? `<p class="mut">組卷時預留 ${r.fresh} 題是你第一次做（對齊真考沒看過的比例）</p>` : ''}
     ${r.adj ? `<p class="mut">真考約 ${r.adj.want} 題是從沒出過的新題，這份只有 ${r.fresh} 題是你第一次做；差的 ${r.adj.miss} 題改用你第一次作答的答對率（${Math.round(r.adj.ft * 100)}%）估，換成真考約 <b>${r.adj.score} 分</b></p>` : ''}
@@ -1325,23 +1201,9 @@ function act(a, arg) {
       S.day = null;
       const min = subjMin(arg), name = `仿真模擬考 ${SHORT[arg]}`, g = genSim(arg);
       if (!confirm(`${name}\n限時 ${min} 分鐘${mockShuffleNote()}，按確定開始計時。\n（其中 ${g.fresh} 題是你還沒做過的）`)) return;
-      startSimSubj(arg, null, g); break; }
-    case 'dstart': {
-      const d = dayCfg();
-      if (!d) { alert('此科沒有全日合計規則'); return; }
-      if (S.cur && !confirm('會放棄目前未完成的模擬考，確定開始新的一份？')) return;
-      if (!confirm(`全日真考：連續 ${SUBS.length} 科仿真\n合計 ≥${d.total} 且每科 ≥${d.floor} 才算過\n科間建議休息 ${d.breakMin || 0} 分鐘\n先開始「${SHORT[SUBS[0]]}」？`)) return;
-      S.day = {subs: SUBS.slice(), i: 0, scores: {}, raw: {}, start: Date.now()};
-      startSimSubj(SUBS[0], {i: 0, n: SUBS.length}); break; }
-    case 'dnext': {
-      if (!S.day || !S.day.subs || S.day.i >= S.day.subs.length) { home(); break; }
-      if (S.cur) { alert('請先交卷或放棄目前這科，再繼續全日下一科'); break; }
-      const s = S.day.subs[S.day.i];
-      if (!confirm(`開始下一科「${SHORT[s]}」\n限時 ${subjMin(s)} 分鐘${mockShuffleNote()}？`)) return;
-      startSimSubj(s, {i: S.day.i, n: S.day.subs.length}); break; }
-    case 'dayabort': {
-      if (!confirm('確定放棄全日真考？已完成的各科分數仍留在紀錄裡。')) return;
-      S.day = null; if (S.cur && S.cur.day) S.cur = null; save(); home(); break; }
+      { const ids = mockOrder(g.ids);
+        S.cur = {pid: `sim-${arg}`, ids, omap: mockOptMaps(ids), name, min, fresh: g.fresh, ans: {}, i: 0, start: Date.now(), end: Date.now() + min * 60000}; }
+      save(); showMock(); break; }
     case 'bstart': { const B = boostList(arg);
       startSession(B.list, `${SHORT[arg]}｜提分衝刺（這份粗估值 ${B.gain.toFixed(1)} 分）`, 'hot'); break; }
     case 'sprint': showSprint(arg || 'law'); break;
@@ -1612,7 +1474,7 @@ function syncCard() {
 }
 setInterval(() => { if (document.visibilityState === 'visible') syncNow(true); }, PULL_GAP);
 
-const PAGE_VER = '1796577449';
+const PAGE_VER = '1796577543';
 /* 總入口進來常吃到瀏覽器舊 HTML；?_= 只用來強迫抓新，進站後立刻從網址列拿掉 */
 (function () {
   try {
